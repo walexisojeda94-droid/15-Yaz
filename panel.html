@@ -21,7 +21,8 @@ button.line{background:transparent;color:#5b3a8c;border:2px solid #5b3a8c}
 th{font:600 11px Montserrat;letter-spacing:.08em;text-transform:uppercase;text-align:left;color:#7a6a8c;padding:10px 12px;border-bottom:2px solid #d8c7e5;white-space:nowrap}
 td{padding:12px;border-bottom:1px solid #eadff3;vertical-align:top}td.n{font:600 18px 'Cormorant Garamond',serif;color:#5b3a8c}
 .tag{display:inline-block;padding:3px 10px;border-radius:20px;font-size:11px;background:#e6f3e6;color:#2f6b25;white-space:nowrap}.tag.no{background:#f3e6e6;color:#8a3a3a}
-ol{list-style:none;margin:0;padding:0;counter-reset:s}li{counter-increment:s;display:flex;gap:14px;align-items:baseline;padding:13px 4px;border-bottom:1px solid #eadff3;font:500 21px 'Cormorant Garamond',serif}
+ol{list-style:none;margin:0;padding:0;counter-reset:s}.delete-btn{padding:7px 10px;border:1px solid #d9a6a6;border-radius:9px;background:#fff7f7;color:#a33;font-size:16px;line-height:1;letter-spacing:0}.delete-btn:hover{background:#a33;color:#fff}.delete-btn:disabled{opacity:.5;cursor:wait}
+li{counter-increment:s;display:flex;gap:14px;align-items:baseline;padding:13px 4px;border-bottom:1px solid #eadff3;font:500 21px 'Cormorant Garamond',serif}
 li::before{content:counter(s);min-width:34px;height:34px;border-radius:50%;background:#5b3a8c;color:#fff;display:grid;place-items:center;font:600 14px Montserrat}
 li small{margin-left:auto;font:400 11px Montserrat;color:#7a6a8c;white-space:nowrap}
 .empty{text-align:center;color:#7a6a8c;padding:24px}#msg{color:#8a3a3a;font-size:13px;margin-top:14px}
@@ -49,7 +50,7 @@ li small{margin-left:auto;font:400 11px Montserrat;color:#7a6a8c;white-space:now
       <button id="tS" type="button">Canciones de sugerencia</button>
     </div>
     <div class="box" id="pG"><div class="wrap"><table>
-      <thead><tr><th>#</th><th>Nombre</th><th>Teléfono</th><th>Asistencia</th><th>Personas</th><th>¿Celíacos?</th><th>Cantidad celíacos</th><th>Mensaje</th><th>Fecha</th></tr></thead>
+      <thead><tr><th>#</th><th>Nombre</th><th>Teléfono</th><th>Asistencia</th><th>Personas</th><th>¿Celíacos?</th><th>Cantidad celíacos</th><th>Mensaje</th><th>Fecha</th><th>Acciones</th></tr></thead>
       <tbody id="rows"></tbody></table></div><p class="empty" id="eG" hidden>Todavía no hay confirmaciones.</p></div>
     <div class="box" id="pS" hidden><ol id="songs"></ol><p class="empty" id="eS" hidden>Todavía no hay sugerencias.</p></div>
     <p class="top"><button class="line" id="out" type="button">Salir</button></p>
@@ -59,7 +60,7 @@ li small{margin-left:auto;font:400 11px Montserrat;color:#7a6a8c;white-space:now
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
-import { getFirestore, collection, query, orderBy, onSnapshot } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import { getFirestore, collection, query, orderBy, onSnapshot, doc, deleteDoc } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
 const app = initializeApp({
   apiKey: 'AIzaSyBB9klQ5vfcydkqWXdt9zQo13EZK1Av1hM',
@@ -104,6 +105,24 @@ onAuthStateChanged(auth, (user) => {
       const a = cell(tr, ''); const t = document.createElement('span'); const no = /no podr/i.test(x.asistencia || '');
       t.className = 'tag' + (no ? ' no' : ''); t.textContent = no ? 'No asiste' : 'Asiste'; a.append(t);
       cell(tr, x.cantidad); cell(tr, x.celiacos); cell(tr, x.cantidadCeliacos); cell(tr, x.mensaje); cell(tr, fmt(x.creado));
+      const actions = cell(tr, '');
+      const del = document.createElement('button');
+      del.type = 'button'; del.className = 'delete-btn'; del.textContent = '🗑';
+      del.title = `Eliminar la confirmación de ${x.nombre || 'este invitado'}`;
+      del.setAttribute('aria-label', del.title);
+      del.addEventListener('click', async () => {
+        const who = x.nombre || 'este invitado';
+        if (!window.confirm(`¿Estás seguro de que querés eliminar la confirmación de ${who}? Esta acción no se puede deshacer.`)) return;
+        del.disabled = true;
+        try {
+          await deleteDoc(doc(db, 'confirmaciones', d.id));
+        } catch (error) {
+          console.error('No se pudo eliminar la confirmación:', error);
+          window.alert('No se pudo eliminar el registro. Revisá los permisos y volvé a intentar.');
+          del.disabled = false;
+        }
+      });
+      actions.append(del);
       rows.append(tr);
     });
     $('eG').hidden = snap.size > 0; $('tG').textContent = `Invitados (${snap.size})`;
