@@ -25,7 +25,7 @@ ol{list-style:none;margin:0;padding:0;counter-reset:s}.delete-btn{padding:7px 10
 li{counter-increment:s;display:flex;gap:14px;align-items:baseline;padding:13px 4px;border-bottom:1px solid #eadff3;font:500 21px 'Cormorant Garamond',serif}
 li::before{content:counter(s);min-width:34px;height:34px;border-radius:50%;background:#5b3a8c;color:#fff;display:grid;place-items:center;font:600 14px Montserrat}
 li small{margin-left:auto;font:400 11px Montserrat;color:#7a6a8c;white-space:nowrap}
-.empty{text-align:center;color:#7a6a8c;padding:24px}#msg{color:#8a3a3a;font-size:13px;margin-top:14px}
+.total-attending{display:flex;justify-content:flex-end;align-items:center;gap:10px;flex-wrap:wrap;margin-top:16px;padding:16px 12px 2px;border-top:2px solid #d8c7e5;color:#5b3a8c;font-size:13px}.total-attending strong{font:600 25px 'Cormorant Garamond',serif;color:#3a2563}.empty{text-align:center;color:#7a6a8c;padding:24px}#msg{color:#8a3a3a;font-size:13px;margin-top:14px}
 .top{text-align:center;margin-top:26px}[hidden]{display:none!important}
 </style>
 </head>
@@ -51,7 +51,7 @@ li small{margin-left:auto;font:400 11px Montserrat;color:#7a6a8c;white-space:now
     </div>
     <div class="box" id="pG"><div class="wrap"><table>
       <thead><tr><th>#</th><th>Nombre</th><th>Teléfono</th><th>Asistencia</th><th>Personas</th><th>¿Celíacos?</th><th>Cantidad celíacos</th><th>Mensaje</th><th>Fecha</th><th>Acciones</th></tr></thead>
-      <tbody id="rows"></tbody></table></div><p class="empty" id="eG" hidden>Todavía no hay confirmaciones.</p></div>
+      <tbody id="rows"></tbody></table></div><div class="total-attending" id="attendingTotal" aria-live="polite"><span>Total de personas que asisten:</span><strong id="totalPeople">0</strong></div><p class="empty" id="eG" hidden>Todavía no hay confirmaciones.</p></div>
     <div class="box" id="pS" hidden><ol id="songs"></ol><p class="empty" id="eS" hidden>Todavía no hay sugerencias.</p></div>
     <p class="top"><button class="line" id="out" type="button">Salir</button></p>
   </div>
@@ -99,10 +99,18 @@ onAuthStateChanged(auth, (user) => {
 
   unsub.push(onSnapshot(query(collection(db, 'confirmaciones'), orderBy('creado')), (snap) => {
     const rows = $('rows'); rows.replaceChildren();
+    let totalPeople = 0, hasOpenEndedCount = false;
     snap.docs.forEach((d, i) => {
       const x = d.data(), tr = document.createElement('tr');
+      const no = /no podr/i.test(x.asistencia || '');
+      if (!no) {
+        const quantity = String(x.cantidad || '').trim();
+        const number = Number.parseInt(quantity, 10);
+        if (Number.isFinite(number)) totalPeople += number;
+        if (/5\s*o\s*m[aá]s/i.test(quantity)) hasOpenEndedCount = true;
+      }
       cell(tr, String(i + 1), 'n'); cell(tr, x.nombre); cell(tr, x.telefono);
-      const a = cell(tr, ''); const t = document.createElement('span'); const no = /no podr/i.test(x.asistencia || '');
+      const a = cell(tr, ''); const t = document.createElement('span');
       t.className = 'tag' + (no ? ' no' : ''); t.textContent = no ? 'No asiste' : 'Asiste'; a.append(t);
       cell(tr, x.cantidad); cell(tr, x.celiacos); cell(tr, x.cantidadCeliacos); cell(tr, x.mensaje); cell(tr, fmt(x.creado));
       const actions = cell(tr, '');
@@ -126,6 +134,7 @@ onAuthStateChanged(auth, (user) => {
       rows.append(tr);
     });
     $('eG').hidden = snap.size > 0; $('tG').textContent = `Invitados (${snap.size})`;
+    $('totalPeople').textContent = `${hasOpenEndedCount ? 'al menos ' : ''}${totalPeople}${hasOpenEndedCount ? '+' : ''}`;
   }, denied));
 
   unsub.push(onSnapshot(query(collection(db, 'canciones'), orderBy('creado')), (snap) => {
